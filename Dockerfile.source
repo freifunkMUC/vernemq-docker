@@ -1,0 +1,69 @@
+# VerneMQ built from the Apache-2.0 source, not from the EULA release binaries
+# that Dockerfile.alpine downloads. Same entrypoint scripts and DOCKER_VERNEMQ_*
+# interface as upstream. See README.md ("FFMUC source build").
+
+# renovate: datasource=docker depName=docker.io/library/erlang
+ARG ERLANG_IMAGE=docker.io/library/erlang:27.3.4.20@sha256:6b8e15f352381641427edb0d0a5388575dd5b2e37ae742f28ae875d6f1eea2fa
+# renovate: datasource=docker depName=docker.io/library/debian
+ARG RUNTIME_IMAGE=docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+
+FROM ${ERLANG_IMAGE} AS build
+# renovate: datasource=github-tags depName=vernemq/vernemq versioning=semver
+ARG VERNEMQ_VERSION=2.2.1
+# Commit of the tag above; the build fails if the tag points elsewhere.
+ARG VERNEMQ_COMMIT=29bf9605aefb5969f08ab03f701626148904a61b
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential libsnappy-dev libssl-dev \
+ && rm -rf /var/lib/apt/lists/*
+RUN git clone --quiet --branch "${VERNEMQ_VERSION}" https://github.com/vernemq/vernemq /src \
+ && cd /src \
+ && [ "$(git rev-parse HEAD)" = "${VERNEMQ_COMMIT}" ] \
+ && make rel \
+ && cp -a _build/default/rel/vernemq /vernemq
+
+FROM ${RUNTIME_IMAGE}
+ARG VERNEMQ_VERSION=2.2.1
+ARG VERNEMQ_COMMIT=29bf9605aefb5969f08ab03f701626148904a61b
+LABEL org.opencontainers.image.title="VerneMQ" \
+      org.opencontainers.image.description="VerneMQ ${VERNEMQ_VERSION} built from source (Apache-2.0)" \
+      dev.vernemq.upstream.source="https://github.com/vernemq/vernemq" \
+      org.opencontainers.image.version="${VERNEMQ_VERSION}" \
+      dev.vernemq.upstream.revision="${VERNEMQ_COMMIT}" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      bash ca-certificates curl iproute2 jq libncurses6 libsnappy1v5 libssl3 libstdc++6 net-tools \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --gid 10000 vernemq \
+ && useradd --uid 10000 --gid vernemq --no-create-home --home-dir /vernemq --shell /usr/sbin/nologin vernemq
+
+ENV DOCKER_VERNEMQ_KUBERNETES_LABEL_SELECTOR="app=vernemq" \
+    DOCKER_VERNEMQ_LOG__CONSOLE=console \
+    PATH="/vernemq/bin:$PATH" \
+    VERNEMQ_VERSION="${VERNEMQ_VERSION}"
+WORKDIR /vernemq
+
+COPY --from=build --chown=10000:10000 /vernemq /vernemq
+COPY --chown=10000:10000 bin/vernemq.sh /usr/sbin/start_vernemq
+COPY --chown=10000:10000 bin/join_cluster.sh /usr/sbin/join_cluster
+COPY --chown=10000:10000 files/vm.args /vernemq/etc/vm.args
+
+RUN chown 10000:10000 /vernemq \
+ && mkdir -p /var/lib /var/log \
+ && ln -s /vernemq/etc /etc/vernemq \
+ && ln -s /vernemq/data /var/lib/vernemq \
+ && ln -s /vernemq/log /var/log/vernemq
+
+# 1883 MQTT, 8883 MQTT/SSL, 8080 WebSockets, 44053 cluster message distribution,
+# 4369 EPMD, 8888 health/API/Prometheus, 9100-9109 distributed Erlang
+EXPOSE 1883 8883 8080 44053 4369 8888 \
+       9100 9101 9102 9103 9104 9105 9106 9107 9108 9109
+
+VOLUME ["/vernemq/log", "/vernemq/data", "/vernemq/etc"]
+
+HEALTHCHECK CMD vernemq ping | grep -q pong
+
+USER vernemq
+CMD ["start_vernemq"]

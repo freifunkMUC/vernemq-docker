@@ -206,3 +206,17 @@ to create the users you want. The usernames will always be created in lowercase
 
 ### Thank you to all our contributors!
 [![contributors](https://contributors-img.web.app/image?repo=vernemq/docker-vernemq)](https://github.com/vernemq/docker-vernemq/graphs/contributors)
+
+## FFMUC source build
+
+`Dockerfile.source` builds VerneMQ from the Apache-2.0 source instead of downloading the release binaries that `Dockerfile.alpine` uses, which are distributed under the VerneMQ EULA. The published image is `ghcr.io/freifunkmuc/vernemq-docker`.
+
+- **Build:** `make rel` of the `vernemq/vernemq` tag `VERNEMQ_VERSION`, in the pinned official Erlang image (OTP 27, the minimum VerneMQ 2.2 requires), checked against the pinned commit `VERNEMQ_COMMIT`. The release (with its own ERTS) is copied to `debian:bookworm-slim` (glibc, as the Erlang builder), running as uid 10000.
+- **Interface:** the same `bin/vernemq.sh`, `bin/join_cluster.sh` and `files/vm.args` and the same `DOCKER_VERNEMQ_*` variables, ports and volumes as upstream. There is no EULA acceptance variable.
+- **Tags:** `<version>` (e.g. `2.2.1`), `latest` and `<version>-<date>` move with each rebuild; `<version>-rN` and `sha-<commit>` stay. A daily run rebuilds only if the Debian base image changed or Debian package upgrades are pending in the published image. Base images and the VerneMQ version are updated by Renovate (`renovate.json`, `# renovate:` comments in the Dockerfile); `VERNEMQ_COMMIT` is bumped together with the version.
+- **Test:** `test/smoke.sh <image>` starts the image and checks health, the MQTT listener, the user and pending upgrades.
+- **Provenance:** images carry SLSA provenance and an SBOM.
+
+  ```
+  gh attestation verify oci://ghcr.io/freifunkmuc/vernemq-docker:2.2.1 --owner freifunkMUC
+  ```
