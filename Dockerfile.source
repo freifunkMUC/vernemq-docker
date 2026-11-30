@@ -49,6 +49,8 @@ COPY --from=build --chown=10000:10000 /vernemq /vernemq
 COPY --chown=10000:10000 bin/vernemq.sh /usr/sbin/start_vernemq
 COPY --chown=10000:10000 bin/join_cluster.sh /usr/sbin/join_cluster
 COPY --chown=10000:10000 files/vm.args /vernemq/etc/vm.args
+COPY files/env-cookie.sh /tmp/env-cookie.sh
+RUN sh /tmp/env-cookie.sh && rm /tmp/env-cookie.sh
 
 RUN chown 10000:10000 /vernemq \
  && mkdir -p /var/lib /var/log \
