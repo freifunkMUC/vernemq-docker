@@ -5,7 +5,7 @@
 # renovate: datasource=docker depName=docker.io/library/erlang
 ARG ERLANG_IMAGE=docker.io/library/erlang:27.3.4.20@sha256:6b8e15f352381641427edb0d0a5388575dd5b2e37ae742f28ae875d6f1eea2fa
 # renovate: datasource=docker depName=docker.io/library/debian
-ARG RUNTIME_IMAGE=docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+ARG RUNTIME_IMAGE=docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 FROM ${ERLANG_IMAGE} AS build
 # renovate: datasource=github-tags depName=vernemq/vernemq versioning=semver
@@ -34,7 +34,7 @@ LABEL org.opencontainers.image.title="VerneMQ" \
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      bash ca-certificates curl iproute2 jq libncurses6 libsnappy1v5 libssl3 libstdc++6 net-tools \
+      bash ca-certificates curl iproute2 jq libncurses6 libsnappy1v5 libssl3t64 libstdc++6 net-tools \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 10000 vernemq \
  && useradd --uid 10000 --gid vernemq --no-create-home --home-dir /vernemq --shell /usr/sbin/nologin vernemq
